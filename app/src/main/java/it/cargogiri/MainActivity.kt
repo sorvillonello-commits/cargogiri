@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,10 +48,11 @@ import it.cargogiri.parser.LabelParser
 import it.cargogiri.parser.OcrLine
 import it.cargogiri.ui.IntroScreen
 import it.cargogiri.ui.MapScreen
+import it.cargogiri.ui.NavScreen
 import it.cargogiri.ui.ScanScreen
 import it.cargogiri.ui.StopsScreen
 
-private enum class Screen { LISTA, SCANSIONE, MAPPA }
+private enum class Screen { LISTA, SCANSIONE, MAPPA, NAVIGAZIONE }
 
 class MainActivity : ComponentActivity() {
 
@@ -96,12 +98,29 @@ private fun App(vm: GiroViewModel) {
     val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.LISTA) }
     var showSettings by remember { mutableStateOf(false) }
+    var navStopId by remember { mutableStateOf<String?>(null) }
+    var pendingNav by remember { mutableStateOf<String?>(null) }
+
+    val navPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val id = pendingNav
+        pendingNav = null
+        if (ok && id != null) { navStopId = id; screen = Screen.NAVIGAZIONE }
+        else if (!ok) Toast.makeText(context, "Per navigare serve il permesso della posizione", Toast.LENGTH_LONG).show()
+    }
+    val startNav: (it.cargogiri.data.Stop) -> Unit = { s ->
+        when {
+            !s.hasPosition -> Toast.makeText(context, "Posizione non trovata: correggi l'indirizzo", Toast.LENGTH_LONG).show()
+            granted(context, Manifest.permission.ACCESS_FINE_LOCATION) -> { navStopId = s.id; screen = Screen.NAVIGAZIONE }
+            else -> { pendingNav = s.id; navPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+        }
+    }
 
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) screen = Screen.SCANSIONE
     }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         vm.optimize(lastLocation(context))
+        screen = Screen.MAPPA
     }
 
     BackHandler(enabled = screen != Screen.LISTA) { screen = Screen.LISTA }
@@ -117,14 +136,18 @@ private fun App(vm: GiroViewModel) {
             onSettings = { showSettings = true },
             onOptimize = {
                 when {
-                    !vm.settings.startFromGps -> vm.optimize(null)
-                    granted(context, Manifest.permission.ACCESS_FINE_LOCATION) -> vm.optimize(lastLocation(context))
+                    !vm.settings.startFromGps -> { vm.optimize(null); screen = Screen.MAPPA }
+                    granted(context, Manifest.permission.ACCESS_FINE_LOCATION) -> { vm.optimize(lastLocation(context)); screen = Screen.MAPPA }
                     else -> locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                 }
-            }
+            },
+            onNavigate = startNav
         )
         Screen.SCANSIONE -> ScanScreen(vm, onClose = { screen = Screen.LISTA })
-        Screen.MAPPA -> MapScreen(vm, onBack = { screen = Screen.LISTA })
+        Screen.MAPPA -> MapScreen(vm, onBack = { screen = Screen.LISTA }, onNavigate = startNav)
+        Screen.NAVIGAZIONE -> navStopId?.let { id ->
+            NavScreen(vm, id, onChangeStop = { navStopId = it }, onClose = { screen = Screen.MAPPA })
+        }
     }
 
     if (showSettings) SettingsDialog(vm) { showSettings = false }

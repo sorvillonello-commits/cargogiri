@@ -63,7 +63,8 @@ fun StopsScreen(
     onScan: () -> Unit,
     onMap: () -> Unit,
     onSettings: () -> Unit,
-    onOptimize: () -> Unit
+    onOptimize: () -> Unit,
+    onNavigate: (Stop) -> Unit
 ) {
     val stops by vm.stops.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -190,7 +191,7 @@ fun StopsScreen(
                 s.trackingId?.let { Text("Spedizione: $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 geoText(s.geo)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-                Button(onClick = { navigateTo(context, s) }, modifier = Modifier.fillMaxWidth()) { Text("Naviga") }
+                Button(onClick = { selected = null; onNavigate(s) }, modifier = Modifier.fillMaxWidth()) { Text("Naviga") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { vm.setStatus(s.id, StopStatus.CONSEGNATO); selected = null },

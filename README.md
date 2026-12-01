@@ -15,7 +15,8 @@ L'app serve a caricare il giro in modo veloce **inquadrando le etichette dei pac
 | **Mappa** | Mappa OpenStreetMap con i pin numerati, colorati per corriere, e la linea del percorso. |
 | **Ottimizza** | Ordina le fermate per fare meno strada partendo dalla tua posizione. Funziona senza internet. |
 | **Percorso reale in cargo bike (GraphHopper)** | Se colleghi un server GraphHopper (cartella `server/`, gratuito), l'app disegna il percorso vero sulle strade e mostra km, minuti in bici e l'**orario di arrivo a ogni fermata**. Il profilo *cargo_bike* evita scale, passaggi stretti, sterrati e pavé. |
-| **Consegna** | Pulsanti Naviga (apre OsmAnd, Organic Maps o Google Maps), Consegnato e Non consegnato. Puoi anche spostare le fermate su o giù. |
+| **Navigazione dentro l'app** | *Naviga* apre la mappa di CargoGiri (OpenStreetMap, nessuna app esterna): segue la tua posizione, disegna il percorso in bici e mostra la prossima svolta, anche a voce. Se esci dal percorso lo ricalcola. Il percorso viene dal tuo server GraphHopper se è impostato, altrimenti dal servizio gratuito per bici di OpenStreetMap (routing.openstreetmap.de). |
+| **Consegna** | Pulsanti Consegnato e Non consegnato: in navigazione passa da solo alla fermata successiva. *Ottimizza* riordina il giro e apre la mappa con il pulsante *Inizia il giro*. Puoi anche spostare le fermate su o giù. |
 | **Aggiunta a mano / condivisione** | Puoi scrivere un indirizzo, oppure condividere un testo da WhatsApp verso CargoGiri. |
 | **Luce** | Pulsante per accendere la torcia del telefono durante la scansione serale. |
 

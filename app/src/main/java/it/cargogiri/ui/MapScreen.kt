@@ -59,7 +59,7 @@ import org.maplibre.geojson.Point
 private const val MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 
 @Composable
-fun MapScreen(vm: GiroViewModel, onBack: () -> Unit) {
+fun MapScreen(vm: GiroViewModel, onBack: () -> Unit, onNavigate: (Stop) -> Unit) {
     val stops by vm.stops.collectAsStateWithLifecycle()
     val route by vm.route.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -189,6 +189,15 @@ fun MapScreen(vm: GiroViewModel, onBack: () -> Unit) {
             if (missing > 0) FilledTonalButton(onClick = onBack) { Text("$missing senza posizione") }
         }
 
+        // avvia la navigazione dalla prima fermata ancora da consegnare
+        val first = stops.firstOrNull { it.status == StopStatus.DA_CONSEGNARE && it.hasPosition }
+        if (selectedId == null && first != null) {
+            Button(
+                onClick = { onNavigate(first) },
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().safeDrawingPadding().padding(16.dp)
+            ) { Text("▶ Inizia il giro (${stops.indexOf(first) + 1}. ${first.address})", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        }
+
         val sel: Stop? = stops.firstOrNull { it.id == selectedId }
         if (sel != null) {
             val n = stops.indexOf(sel) + 1
@@ -203,7 +212,7 @@ fun MapScreen(vm: GiroViewModel, onBack: () -> Unit) {
                     Text(sel.address, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     sel.extra?.let { Text(it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { navigateTo(context, sel) }) { Text("Naviga") }
+                        Button(onClick = { selectedId = null; onNavigate(sel) }) { Text("Naviga") }
                         OutlinedButton(onClick = { vm.setStatus(sel.id, StopStatus.CONSEGNATO); selectedId = null }) { Text("Consegnato") }
                         OutlinedButton(onClick = { selectedId = null }) { Text("Chiudi") }
                     }

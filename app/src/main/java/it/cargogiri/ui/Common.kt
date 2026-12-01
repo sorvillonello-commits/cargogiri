@@ -64,18 +64,6 @@ fun NumberBadge(n: Int, c: Carrier, faded: Boolean = false) {
     }
 }
 
-/** Apre la navigazione verso la fermata nell'app di mappe scelta (OsmAnd, Organic Maps, Google Maps...). */
-fun navigateTo(context: Context, stop: Stop) {
-    val label = Uri.encode("${stop.address} ${stop.cap ?: ""}")
-    val uri = if (stop.hasPosition) Uri.parse("geo:${stop.lat},${stop.lon}?q=${stop.lat},${stop.lon}($label)")
-    else Uri.parse("geo:0,0?q=${Uri.encode(stop.geocodeQuery)}")
-    try {
-        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Naviga con"))
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "Installa un'app di navigazione (es. OsmAnd o Organic Maps)", Toast.LENGTH_LONG).show()
-    }
-}
-
 @Composable
 fun EditStopDialog(
     initial: Stop,
