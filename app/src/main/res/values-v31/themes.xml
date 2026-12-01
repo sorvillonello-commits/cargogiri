@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 e successivi: schermata di apertura di sistema -->
+    <style name="Theme.CargoGiri" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/pandoli_lime</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/pandoli_lime</item>
+        <item name="android:windowBackground">@color/pandoli_lime</item>
+    </style>
+</resources>

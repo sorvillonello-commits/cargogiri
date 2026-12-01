@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import androidx.core.content.ContextCompat
 import it.cargogiri.geo.LatLon
 import it.cargogiri.parser.LabelParser
 import it.cargogiri.parser.OcrLine
+import it.cargogiri.ui.IntroScreen
 import it.cargogiri.ui.MapScreen
 import it.cargogiri.ui.ScanScreen
 import it.cargogiri.ui.StopsScreen
@@ -65,8 +67,13 @@ class MainActivity : ComponentActivity() {
                     secondary = Color(0xFFFFC107),
                     primaryContainer = Color(0xFFC8E6C9)
                 )
-            ) { App(vm) }
+            ) {
+                // Logo Pandoli all'apertura (non quando si ruota lo schermo o si condivide un testo)
+                var intro by rememberSaveable { mutableStateOf(savedInstanceState == null && intent?.action != Intent.ACTION_SEND) }
+                if (intro) IntroScreen(onFine = { intro = false }) else App(vm)
+            }
         }
+        window.setBackgroundDrawableResource(android.R.color.white)
     }
 
     override fun onNewIntent(intent: Intent) {
