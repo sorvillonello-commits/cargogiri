@@ -101,7 +101,7 @@ class LabelParserTest {
         val b = BikeRoute(listOf(LatLon(1.0, 1.0), LatLon(2.0, 2.0)), 50.0, 30_000, listOf(30_000), listOf(50.0))
         val m = RouteParts.merge(listOf(a, b))
         assertEquals(3, m.geometry.size)
-        assertEquals(150.0, m.distanceMeters)
+        assertEquals(150.0, m.distanceMeters, 0.001)
         assertEquals(listOf(60_000L, 30_000L), m.legTimesMillis)
     }
 }
