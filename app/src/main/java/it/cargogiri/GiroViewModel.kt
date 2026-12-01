@@ -52,6 +52,8 @@ class GiroViewModel(app: Application) : AndroidViewModel(app) {
     val routing: StateFlow<Boolean> = _routing.asStateFlow()
 
     private var lastStart: LatLon? = null
+    /** Punto di partenza dell'ultimo giro ottimizzato (la tua posizione o il centro città). */
+    val startPoint: LatLon? get() = lastStart
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()

@@ -101,12 +101,21 @@ fun MapScreen(vm: GiroViewModel, onBack: () -> Unit, onNavigate: (Stop) -> Unit)
             m.setStyle(Style.Builder().fromUri(MAP_STYLE)) { st ->
                 st.addSource(GeoJsonSource("percorso"))
                 st.addSource(GeoJsonSource("fermate"))
+                st.addSource(GeoJsonSource("partenza"))
                 st.addLayer(
                     LineLayer("percorso-linea", "percorso").withProperties(
                         PropertyFactory.lineColor("#1B5E20"),
                         PropertyFactory.lineWidth(3f),
                         PropertyFactory.lineOpacity(0.6f),
                         PropertyFactory.lineDasharray(arrayOf(2f, 1.5f))
+                    )
+                )
+                st.addLayer(
+                    CircleLayer("partenza-cerchio", "partenza").withProperties(
+                        PropertyFactory.circleRadius(9f),
+                        PropertyFactory.circleColor("#1E88E5"),
+                        PropertyFactory.circleStrokeColor("#FFFFFF"),
+                        PropertyFactory.circleStrokeWidth(3f)
                     )
                 )
                 st.addLayer(
@@ -152,13 +161,20 @@ fun MapScreen(vm: GiroViewModel, onBack: () -> Unit, onNavigate: (Stop) -> Unit)
             }
         }
         st.getSourceAs<GeoJsonSource>("fermate")?.setGeoJson(FeatureCollection.fromFeatures(features))
+        // pallino blu: da dove parte il giro
+        st.getSourceAs<GeoJsonSource>("partenza")?.setGeoJson(
+            vm.startPoint?.let { FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat))) }
+                ?: FeatureCollection.fromFeatures(emptyList())
+        )
 
         val todo = stops.filter { it.hasPosition && it.status == StopStatus.DA_CONSEGNARE }
         val bike = route?.takeIf { !vm.isRouteStale(it, stops) }?.route
         // con GraphHopper: il percorso vero sulle strade; senza: linee dritte tra le fermate
         val line = when {
             bike != null && bike.geometry.size >= 2 -> LineString.fromLngLats(bike.geometry.map { Point.fromLngLat(it.lon, it.lat) })
-            todo.size >= 2 -> LineString.fromLngLats(todo.map { Point.fromLngLat(it.lon!!, it.lat!!) })
+            todo.isNotEmpty() && (todo.size >= 2 || vm.startPoint != null) -> LineString.fromLngLats(
+                listOfNotNull(vm.startPoint?.let { Point.fromLngLat(it.lon, it.lat) }) + todo.map { Point.fromLngLat(it.lon!!, it.lat!!) }
+            )
             else -> null
         }
         st.getLayerAs<LineLayer>("percorso-linea")?.setProperties(

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import it.cargogiri.geo.CurrentLocation
 import it.cargogiri.geo.LatLon
+import kotlinx.coroutines.launch
 import it.cargogiri.parser.LabelParser
 import it.cargogiri.parser.OcrLine
 import it.cargogiri.ui.IntroScreen
@@ -118,9 +122,34 @@ private fun App(vm: GiroViewModel) {
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) screen = Screen.SCANSIONE
     }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-        vm.optimize(lastLocation(context))
-        screen = Screen.MAPPA
+    val scope = rememberCoroutineScope()
+    var locating by remember { mutableStateOf(false) }
+
+    /** Ottimizza partendo da dove sei adesso: accende il GPS e aspetta la posizione. */
+    fun optimizeFromHere() {
+        if (!CurrentLocation.gpsEnabled(context)) {
+            Toast.makeText(context, "Accendi la posizione (GPS) e premi di nuovo Ottimizza", Toast.LENGTH_LONG).show()
+            runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            return
+        }
+        locating = true
+        scope.launch {
+            val here = CurrentLocation.get(context)
+            locating = false
+            if (here == null) {
+                Toast.makeText(context, "Non trovo la tua posizione: parto dal centro città", Toast.LENGTH_LONG).show()
+            }
+            vm.optimize(here)
+            screen = Screen.MAPPA
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) optimizeFromHere()
+        else {
+            Toast.makeText(context, "Senza permesso della posizione parto dal centro città", Toast.LENGTH_LONG).show()
+            vm.optimize(null); screen = Screen.MAPPA
+        }
     }
 
     BackHandler(enabled = screen != Screen.LISTA) { screen = Screen.LISTA }
@@ -137,7 +166,7 @@ private fun App(vm: GiroViewModel) {
             onOptimize = {
                 when {
                     !vm.settings.startFromGps -> { vm.optimize(null); screen = Screen.MAPPA }
-                    granted(context, Manifest.permission.ACCESS_FINE_LOCATION) -> { vm.optimize(lastLocation(context)); screen = Screen.MAPPA }
+                    granted(context, Manifest.permission.ACCESS_FINE_LOCATION) -> optimizeFromHere()
                     else -> locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                 }
             },
@@ -151,6 +180,15 @@ private fun App(vm: GiroViewModel) {
     }
 
     if (showSettings) SettingsDialog(vm) { showSettings = false }
+
+    if (locating) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { Text("Cerco la tua posizione…") },
+            text = { Text("Un attimo: il giro partirà da dove sei adesso. All'aperto il GPS è più veloce.") }
+        )
+    }
 }
 
 @Composable
