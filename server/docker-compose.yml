@@ -1,0 +1,16 @@
+# Server percorsi per CargoGiri.  Avvio:  docker compose up -d --build
+services:
+  graphhopper:
+    build: ./graphhopper
+    restart: unless-stopped
+    ports:
+      - "8989:8989"
+    volumes:
+      - ghdata:/data
+    environment:
+      # zona di lavoro: ovest,sud,est,nord
+      - BBOX=11.10,44.38,11.55,44.62
+      - JAVA_OPTS=-Xmx1500m -Xms500m
+
+volumes:
+  ghdata:

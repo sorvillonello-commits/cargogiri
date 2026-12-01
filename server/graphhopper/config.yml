@@ -1,0 +1,55 @@
+# GraphHopper per CargoGiri: percorsi per cargo bike nella zona di Bologna.
+# Scritto per GraphHopper 11.x (nomi verificati sul codice sorgente ufficiale).
+
+graphhopper:
+  datareader.file: /data/zona.osm.pbf
+  graph.location: /data/graph-cache
+  custom_models.directory: /config/custom_models
+
+  profiles:
+    - name: cargo_bike
+      custom_model_files: [bike.json, cargo_bike.json]
+    # profilo bici normale, utile per confronto
+    - name: bike
+      custom_model_files: [bike.json]
+
+  # CH = risposte velocissime (millisecondi). Il modello non si può cambiare nella richiesta, ma non serve.
+  profiles_ch:
+    - profile: cargo_bike
+    - profile: bike
+  profiles_lm: []
+
+  graph.encoded_values: |
+    bike_access, bike_average_speed, bike_priority, bike_road_access, foot_road_access, bike_network, roundabout,
+    mtb_rating, hike_rating, country, road_class, road_environment, ferry_speed,
+    surface, smoothness, max_width, get_off_bike
+
+  # Pendenze (colli bolognesi): togli il commento qui sotto e aggiungi bike_elevation.json al profilo
+  # graph.elevation.provider: srtm
+  # graph.elevation.cache_dir: /data/srtm
+
+  prepare.min_network_size: 200
+  prepare.subnetworks.threads: 1
+  routing.snap_preventions_default: tunnel, bridge, ferry
+  routing.non_ch.max_waypoint_distance: 1000000
+  import.osm.ignored_highways: motorway, trunk
+  graph.dataaccess.default_type: RAM
+
+server:
+  application_connectors:
+    - type: http
+      port: 8989
+      bind_host: 0.0.0.0
+      max_request_header_size: 50k
+  request_log:
+    appenders: []
+  admin_connectors:
+    - type: http
+      port: 8990
+      bind_host: localhost
+
+logging:
+  appenders:
+    - type: console
+      time_zone: UTC
+      log_format: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

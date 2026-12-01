@@ -1,0 +1,23 @@
+// Profilo "cargo bike": si aggiunge al profilo bici standard di GraphHopper (bike.json).
+// Una cargo bike è più larga, pesante e lenta di una bici normale:
+//  - niente scale e passaggi stretti
+//  - evita sterrati, ghiaia, ciottoli e fondi rovinati
+//  - evita i tratti "bici a mano" (es. zone pedonali)
+//  - velocità massima più bassa
+{
+  "priority": [
+    { "if": "road_class == STEPS", "multiply_by": "0" },
+    { "if": "max_width < 1.2", "multiply_by": "0.05" },
+    { "if": "get_off_bike", "multiply_by": "0.3" },
+    { "if": "surface == SAND || surface == GRASS || surface == DIRT || surface == GROUND", "multiply_by": "0.2" },
+    { "else_if": "surface == GRAVEL || surface == FINE_GRAVEL || surface == UNPAVED || surface == COMPACTED", "multiply_by": "0.5" },
+    { "else_if": "surface == COBBLESTONE", "multiply_by": "0.7" },
+    { "if": "smoothness == BAD || smoothness == VERY_BAD || smoothness == HORRIBLE || smoothness == VERY_HORRIBLE || smoothness == IMPASSABLE", "multiply_by": "0.4" },
+    { "if": "road_class == PRIMARY || road_class == TRUNK", "multiply_by": "0.6" }
+  ],
+  "speed": [
+    { "if": "true", "limit_to": "18" },
+    { "if": "get_off_bike", "limit_to": "5" },
+    { "if": "surface == COBBLESTONE", "limit_to": "12" }
+  ]
+}

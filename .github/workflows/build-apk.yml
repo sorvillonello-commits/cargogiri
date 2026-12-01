@@ -1,0 +1,74 @@
+name: Crea APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # Firma sempre con la stessa chiave: così ogni nuova versione si installa
+      # sopra la vecchia senza perdere giro e impostazioni.
+      - name: Chiave di firma fissa
+        run: |
+          mkdir -p ~/.android
+          base64 -d .github/debug-keystore.b64 > ~/.android/debug.keystore
+
+      - name: Test del lettore etichette
+        shell: bash
+        run: gradle testDebugUnitTest --no-daemon 2>&1 | tee build.log
+
+      - name: Compila APK
+        shell: bash
+        run: |
+          gradle assembleDebug --no-daemon -PversionCodeCi=${{ github.run_number }} 2>&1 | tee -a build.log
+          cp app/build/outputs/apk/debug/app-debug.apk CargoGiri.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CargoGiri-apk
+          path: CargoGiri.apk
+
+      # Pubblica l'APK come "Release": si scarica direttamente dal telefono.
+      - name: Pubblica release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: CargoGiri 0.1.${{ github.run_number }}
+          body: "Scarica **CargoGiri.apk** qui sotto e aprilo sul telefono Android."
+          files: CargoGiri.apk
+          make_latest: true
+
+      # Se qualcosa va storto, apre una segnalazione con la fine del log.
+      - name: Segnala errore
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "La compilazione #${{ github.run_number }} è fallita."
+            echo
+            echo '```'
+            grep -E "^e: |error:|FAILED|What went wrong" -A3 build.log 2>/dev/null | head -80 || true
+            echo '...'
+            tail -60 build.log 2>/dev/null || echo "nessun log"
+            echo '```'
+          } > issue.md
+          gh issue create --repo "${{ github.repository }}" --title "Build #${{ github.run_number }} fallita" --body-file issue.md
