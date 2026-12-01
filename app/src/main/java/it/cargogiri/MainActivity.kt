@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -45,11 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.cargogiri.geo.CurrentLocation
 import it.cargogiri.geo.LatLon
 import kotlinx.coroutines.launch
 import it.cargogiri.parser.LabelParser
 import it.cargogiri.parser.OcrLine
+import it.cargogiri.ui.ImportDialog
 import it.cargogiri.ui.IntroScreen
 import it.cargogiri.ui.MapScreen
 import it.cargogiri.ui.NavScreen
@@ -75,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 // Logo Pandoli all'apertura (non quando si ruota lo schermo o si condivide un testo)
-                var intro by rememberSaveable { mutableStateOf(savedInstanceState == null && intent?.action != Intent.ACTION_SEND) }
+                var intro by rememberSaveable { mutableStateOf(savedInstanceState == null && intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) }
                 if (intro) IntroScreen(onFine = { intro = false }) else App(vm)
             }
         }
@@ -87,8 +90,18 @@ class MainActivity : ComponentActivity() {
         handleShare(intent)
     }
 
-    /** Testo condiviso da un'altra app (es. un indirizzo da WhatsApp): diventa una fermata. */
+    /**
+     * File aperto o condiviso (export iMile, giro inviato da un collega): apre l'importazione.
+     * Testo condiviso da un'altra app (es. un indirizzo da WhatsApp): diventa una fermata.
+     */
+    @Suppress("DEPRECATION")
     private fun handleShare(intent: Intent?) {
+        val fileUri: Uri? = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        }
+        if (fileUri != null) { vm.openImport(fileUri); return }
         if (intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
         val lines = text.lines().filter { it.isNotBlank() }.mapIndexed { i, l -> OcrLine.rect(l, 0, i * 20, 400, i * 20 + 16) }
@@ -180,6 +193,15 @@ private fun App(vm: GiroViewModel) {
     }
 
     if (showSettings) SettingsDialog(vm) { showSettings = false }
+
+    val pendingImport by vm.pendingImport.collectAsStateWithLifecycle()
+    pendingImport?.let { parcels ->
+        ImportDialog(
+            parcels = parcels,
+            onLoad = { vm.importParcels(it); screen = Screen.LISTA },
+            onDismiss = { vm.dismissImport() }
+        )
+    }
 
     if (locating) {
         AlertDialog(

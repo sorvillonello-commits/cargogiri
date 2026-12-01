@@ -1,11 +1,16 @@
 package it.cargogiri
 
 import android.app.Application
+import android.net.Uri
+import it.cargogiri.data.ImportedParcel
+import it.cargogiri.data.ParcelImport
+import it.cargogiri.data.Stop
+import it.cargogiri.parser.Carrier
+
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.cargogiri.data.AppSettings
 import it.cargogiri.data.GeoStatus
-import it.cargogiri.data.Stop
 import it.cargogiri.data.StopStatus
 import it.cargogiri.data.StopStore
 import it.cargogiri.geo.AddressGeocoder
@@ -13,7 +18,6 @@ import it.cargogiri.geo.BikeRoute
 import it.cargogiri.geo.GraphHopperClient
 import it.cargogiri.geo.LatLon
 import it.cargogiri.geo.RouteOptimizer
-import it.cargogiri.parser.Carrier
 import it.cargogiri.parser.ParsedLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +65,43 @@ class GiroViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // riprende le ricerche rimaste in sospeso (es. app chiusa senza rete)
         _stops.value.filter { it.geo == GeoStatus.IN_ATTESA }.forEach { geocode(it.id) }
+    }
+
+    // ---------------- importazione da file (export iMile / giro inviato) ----------------
+    private val _pendingImport = MutableStateFlow<List<ImportedParcel>?>(null)
+    val pendingImport: StateFlow<List<ImportedParcel>?> = _pendingImport.asStateFlow()
+
+    fun openImport(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)!!.use { ParcelImport.read(it) }
+            }.onSuccess { list ->
+                if (list.isEmpty()) _message.value = "Nel file non ci sono pacchi"
+                else _pendingImport.value = list
+            }.onFailure { _message.value = it.message ?: "File non leggibile" }
+        }
+    }
+
+    fun dismissImport() { _pendingImport.value = null }
+
+    /** Aggiunge i pacchi al giro (senza doppioni) e cerca le coordinate. */
+    fun importParcels(list: List<ImportedParcel>) {
+        val known = knownTracking()
+        val fresh = list.filter { it.waybill !in known }.distinctBy { it.waybill }
+        val start = _stops.value.size
+        val newStops = fresh.mapIndexed { i, p ->
+            Stop(
+                carrier = Carrier.IMILE, trackingId = p.waybill, recipient = null,
+                street = p.street, houseNumber = p.houseNumber, cap = p.cap, city = p.city ?: settings.city,
+                extra = p.extra, sortCode = p.waybill.takeLast(4), order = start + i
+            )
+        }
+        mutate { it + newStops }
+        newStops.forEach { geocode(it.id) }
+        _pendingImport.value = null
+        val dup = list.size - fresh.size
+        _message.value = "Caricati ${fresh.size} pacchi" + (if (dup > 0) " ($dup già presenti)" else "") +
+            ". Cerco le posizioni, poi premi Ottimizza."
     }
 
     fun knownTracking(): Set<String> = _stops.value.mapNotNull { it.trackingId }.toSet()

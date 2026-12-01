@@ -1,5 +1,7 @@
 package it.cargogiri.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,6 +81,9 @@ fun StopsScreen(
     var addingManual by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.openImport(uri)
+    }
 
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
@@ -101,6 +106,13 @@ fun StopsScreen(
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Impostazioni") }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Altro") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Importa file iMile / giro") }, onClick = {
+                            menu = false
+                            pickFile.launch(arrayOf(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream"
+                            ))
+                        })
                         DropdownMenuItem(text = { Text("Aggiungi indirizzo a mano") }, onClick = { menu = false; addingManual = true })
                         DropdownMenuItem(text = { Text("Nuovo giro (svuota)") }, onClick = { menu = false; confirmClear = true })
                     }
