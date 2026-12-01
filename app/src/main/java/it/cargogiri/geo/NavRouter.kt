@@ -116,7 +116,7 @@ class NavRouter(private val ghUrl: String, private val ghKey: String?, private v
 
     // ---------------- OpenStreetMap (OSRM bici) ----------------
     private fun osm(from: LatLon, to: LatLon): NavRoute {
-        val url = "https://routing.openstreetmap.de/routed-bike/route/v1/bike/" +
+        val url = "https://routing.openstreetmap.de/routed-bike/route/v1/driving/" +
             "${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&steps=true"
         val json = JSONObject(http(url, null))
         if (json.optString("code") != "Ok") throw IllegalStateException("Percorso non trovato")
